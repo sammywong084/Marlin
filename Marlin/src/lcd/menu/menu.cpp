@@ -121,8 +121,8 @@ void MarlinUI::_goto_previous_screen(TERN_(TURBO_BACK_MENU_ITEM, const bool is_b
 
 // All Edit Screens run the same way, but `draw_edit_screen` is implementation-specific
 void MenuEditItemBase::edit_screen(strfunc_t strfunc, loadfunc_t loadfunc) {
-  // Reset repeat_delay for Touch Buttons
-  TERN_(HAS_TOUCH_BUTTONS, ui.repeat_delay = BUTTON_DELAY_EDIT);
+  // Use the edit screen button repeat interval
+  TERN_(HAS_BUTTON_REPEAT, ui.repeat_delay = BUTTON_DELAY_EDIT);
   // Constrain ui.encoderPosition to 0 ... maxEditValue (calculated in encoder steps)
   ui.encoderPosition = constrain(int32_t(ui.encoderPosition), 0, maxEditValue);
   // If drawing is flagged then redraw the (whole) edit screen
@@ -187,7 +187,7 @@ void MarlinUI::goto_screen(screenFunc_t screen, const uint16_t encoder/*=0*/, co
 
   TERN_(IS_DWIN_MARLINUI, did_first_redraw = false);
 
-  TERN_(HAS_TOUCH_BUTTONS, repeat_delay = BUTTON_DELAY_MENU);
+  TERN_(HAS_BUTTON_REPEAT, repeat_delay = BUTTON_DELAY_MENU);
 
   TERN_(SET_PROGRESS_PERCENT, progress_reset());
 
@@ -198,16 +198,16 @@ void MarlinUI::goto_screen(screenFunc_t screen, const uint16_t encoder/*=0*/, co
    *   - Move the Z axis
    */
   #if ALL(DOUBLECLICK_FOR_Z_BABYSTEPPING, BABYSTEPPING)
-    static millis_t doubleclick_expire_ms = 0;
+    static MTimeout24 doubleclick_timer;
     if (screen == menu_main) {
       if (on_status_screen())
-        doubleclick_expire_ms = millis() + DOUBLECLICK_MAX_INTERVAL;
+        doubleclick_timer.start(DOUBLECLICK_MAX_INTERVAL);
     }
     else if (
       screen == status_screen
       && currentScreen == menu_main
       && encoderPosition == 0
-      && PENDING(millis(), doubleclick_expire_ms)
+      && doubleclick_timer.pending()
     ) {
       if (BABYSTEP_ALLOWED())
         screen = TERN(BABYSTEP_ZPROBE_OFFSET, lcd_babystep_zoffset, lcd_babystep_z);
